@@ -1,0 +1,12 @@
+LIBRARY wowtiny386.dll
+EXPORTS
+    BTCpuGetBopCode
+    BTCpuGetContext
+    BTCpuIsProcessorFeaturePresent
+    BTCpuProcessInit
+    BTCpuResetToConsistentState
+    BTCpuSetContext
+    BTCpuSimulate
+    BTCpuThreadInit
+    BTCpuThreadTerm
+    __wine_get_unix_opcode
