@@ -4,9 +4,9 @@ DLLTOOL_MACHINE_x86_64 := i386:x86-64
 DLLTOOL_MACHINE_aarch64 := arm64
 DLLTOOL_MACHINE := $(DLLTOOL_MACHINE_$(ARCH))
 
-TINY386_COMMIT := 157cd7020b14fa30c8ae24fccb2fe1be2d6c856d
-TINY386_SHA256 := 33744d867fac7c048542b237441cccd194fc038390f9353a76c9d709aa111b74
-TINY386_URL := https://github.com/hchunhui/tiny386/archive/$(TINY386_COMMIT).tar.gz
+TINY386_COMMIT := 559092de8daab1f520a4a15b4432dda44a7b5f02
+TINY386_SHA256 := e9e686f8a3e8d1eec44fe80a67a7a3e37199cdd8d5f6b1d057b9a6f5a8930964
+TINY386_URL := https://github.com/xyproto/tiny386/archive/$(TINY386_COMMIT).tar.gz
 
 WINE_INCLUDE ?= /usr/include/wine
 CC := clang --target=$(TRIPLE)
@@ -25,24 +25,23 @@ OBJS := $(B)/wowtiny386.o $(B)/crt.o $(B)/i386.o $(B)/fpu.o
 
 all: $(B)/wowtiny386.dll
 
-$(T)/.patched: tiny386.patch
+$(T)/.unpacked:
 	@mkdir -p build
 	test -f build/tiny386-$(TINY386_COMMIT).tar.gz || curl -fsSL -o build/tiny386-$(TINY386_COMMIT).tar.gz $(TINY386_URL)
 	echo "$(TINY386_SHA256)  build/tiny386-$(TINY386_COMMIT).tar.gz" | sha256sum -c --quiet
 	rm -rf $(T)
 	tar -xzf build/tiny386-$(TINY386_COMMIT).tar.gz -C build
-	patch -d $(T) -Np1 -i ../../tiny386.patch
 	touch $@
 
-$(B)/i386.o: $(T)/.patched compat.h
+$(B)/i386.o: $(T)/.unpacked compat.h
 	@mkdir -p $(B)
 	$(CC) $(CPPFLAGS) $(TINY386_FLAGS) $(ALL_CFLAGS) -c $(T)/i386.c -o $@
 
-$(B)/fpu.o: $(T)/.patched compat.h
+$(B)/fpu.o: $(T)/.unpacked compat.h
 	@mkdir -p $(B)
 	$(CC) $(CPPFLAGS) $(TINY386_FLAGS) $(ALL_CFLAGS) -c $(T)/fpu.c -o $@
 
-$(B)/wowtiny386.o: wowtiny386.c $(T)/.patched build/include/wine
+$(B)/wowtiny386.o: wowtiny386.c $(T)/.unpacked build/include/wine
 	@mkdir -p $(B)
 	$(CC) $(CPPFLAGS) -I$(T) $(ALL_CFLAGS) -Wall -c $< -o $@
 
