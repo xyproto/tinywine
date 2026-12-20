@@ -4,9 +4,9 @@ DLLTOOL_MACHINE_x86_64 := i386:x86-64
 DLLTOOL_MACHINE_aarch64 := arm64
 DLLTOOL_MACHINE := $(DLLTOOL_MACHINE_$(ARCH))
 
-TINY386_COMMIT := 202c57adf1388cbf7ee279c460f9e4af3f4c86ff
-TINY386_SHA256 := d5461158350dbd77cca11501f3e254754f720a2cfab17e9fd10757cc0c4bda6a
-TINY386_URL := https://github.com/xyproto/tiny386/archive/$(TINY386_COMMIT).tar.gz
+TINY386_COMMIT := 10003c36b948662e5851cff5ca448aaeea78c207
+TINY386_SHA256 := 201a6bada66bb2e52256cdb89e76f4372d877b53835d1e2afa02e5a609d4b900
+TINY386_URL := https://github.com/hchunhui/tiny386/archive/$(TINY386_COMMIT).tar.gz
 
 WINE_INCLUDE ?= /usr/include/wine
 CC := clang --target=$(TRIPLE)
