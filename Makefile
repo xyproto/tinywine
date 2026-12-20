@@ -4,9 +4,9 @@ DLLTOOL_MACHINE_x86_64 := i386:x86-64
 DLLTOOL_MACHINE_aarch64 := arm64
 DLLTOOL_MACHINE := $(DLLTOOL_MACHINE_$(ARCH))
 
-TINY386_COMMIT := 65d041598b836d131f16224fe1da7467bfa91b8c
-TINY386_SHA256 := c9e60be8914368048c1fea29fc0a599f677eaeb2426664a90f1bc0b57746e38e
-TINY386_URL := https://github.com/hchunhui/tiny386/archive/$(TINY386_COMMIT).tar.gz
+TINY386_COMMIT := 202c57adf1388cbf7ee279c460f9e4af3f4c86ff
+TINY386_SHA256 := d5461158350dbd77cca11501f3e254754f720a2cfab17e9fd10757cc0c4bda6a
+TINY386_URL := https://github.com/xyproto/tiny386/archive/$(TINY386_COMMIT).tar.gz
 
 WINE_INCLUDE ?= /usr/include/wine
 CC := clang --target=$(TRIPLE)
@@ -56,6 +56,7 @@ $(B)/lib%.a: %.def
 $(B)/wowtiny386.dll: $(OBJS) wowtiny386.def $(B)/libntdll.a $(B)/libwow64.a
 	$(CC) -fuse-ld=lld -nostdlib -shared -o $@ $(OBJS) wowtiny386.def $(B)/libntdll.a $(B)/libwow64.a \
 		-Wl,--entry=DllMain -Wl,--subsystem,native
+	{ printf 'Wine builtin DLL'; head -c 16 /dev/zero; } | dd of=$@ bs=1 seek=64 count=32 conv=notrunc status=none
 
 tests: build/tests/hello.exe
 
