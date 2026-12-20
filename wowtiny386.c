@@ -11,7 +11,7 @@
 
 WINE_DEFAULT_DEBUG_CHANNEL(wowtiny386);
 
-enum { SEG_ES, SEG_CS, SEG_SS, SEG_DS, SEG_FS, SEG_GS };
+enum { SEG_ES, SEG_CS, SEG_SS, SEG_DS, SEG_FS, SEG_GS, SEG_LDT };
 enum { EX_DB = 1, EX_BP = 3, EX_GP = 13 };
 
 #define TLS_THREAD 15
@@ -19,6 +19,8 @@ enum { EX_DB = 1, EX_BP = 3, EX_GP = 13 };
 #define SEL_CS 0x23
 #define SEL_DS 0x2b
 #define SEL_FS 0x53
+#define SEL_LDT 0x60
+#define LDT_SIZE 8192
 #define GDT_ENTRIES 16
 #define GUEST_FLAGS 0x00244fd5
 
@@ -86,6 +88,14 @@ static struct thread *current_thread(void) {
   return t;
 }
 
+static ULONG ldt_table(void) {
+  TEB32 *teb32 =
+      (TEB32 *)((char *)NtCurrentTeb() + NtCurrentTeb()->WowTebOffset);
+  PEB32 *peb32 = ULongToPtr(teb32->Peb);
+
+  return peb32->SpareUlongs[0] ? peb32->SpareUlongs[0] + LDT_SIZE * 8 : 0;
+}
+
 static void load_segment(CPUI386 *cpu, int seg, DWORD sel, int fallback) {
   if (!sel || !cpui386_load_seg(cpu, seg, sel))
     cpui386_load_seg(cpu, seg, fallback);
@@ -93,6 +103,7 @@ static void load_segment(CPUI386 *cpu, int seg, DWORD sel, int fallback) {
 
 static void load_state(struct thread *t, const I386_CONTEXT *ctx) {
   CPUI386_State s = {0};
+  ULONG ldt;
 
   s.gpr[0] = ctx->Eax;
   s.gpr[1] = ctx->Ecx;
@@ -109,6 +120,10 @@ static void load_state(struct thread *t, const I386_CONTEXT *ctx) {
   s.gdt_limit = GDT_ENTRIES * sizeof(UINT64) - 1;
   s.cr0 = 0x33;
   cpui386_set_state(t->cpu, &s);
+  if ((ldt = ldt_table())) {
+    t->gdt[SEL_LDT >> 3] = descriptor(ldt, LDT_SIZE * 8 - 1, 0x82, 0);
+    cpui386_load_seg(t->cpu, SEG_LDT, SEL_LDT);
+  }
   load_segment(t->cpu, SEG_CS, ctx->SegCs, SEL_CS);
   load_segment(t->cpu, SEG_SS, ctx->SegSs, SEL_DS);
   load_segment(t->cpu, SEG_DS, ctx->SegDs, SEL_DS);
@@ -190,10 +205,10 @@ static void fault(struct thread *t, I386_CONTEXT *ctx) {
       guest_syscall(ctx);
     else if (ip == PtrToUlong(bop + 16))
       guest_unix_call(ctx);
-    else {
-      ctx->Eip = ip + 2;
+    else if ((err >> 3) == 0x29 || (err >> 3) == 0x2d)
       guest_exception(ctx, err >> 3);
-    }
+    else
+      guest_exception(ctx, 0x100);
     return;
   }
   guest_exception(ctx, excno);
