@@ -11,6 +11,8 @@
 
 WINE_DEFAULT_DEBUG_CHANNEL(wowtiny386);
 
+void cpui386_sync(CPUI386 *cpu);
+
 enum { SEG_ES, SEG_CS, SEG_SS, SEG_DS, SEG_FS, SEG_GS, SEG_LDT };
 enum { EX_DB = 1, EX_BP = 3, EX_GP = 13 };
 
@@ -293,6 +295,7 @@ NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS *ptrs) {
   if (!t || !t->in_guest)
     return STATUS_SUCCESS;
   ctx = guest_context();
+  cpui386_sync(t->cpu);
   save_state(t, ctx);
   leave_guest(t);
   TRACE("host exception %08lx in guest code at %08lx\n", rec->ExceptionCode,

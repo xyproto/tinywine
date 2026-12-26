@@ -1,0 +1,73 @@
+--- a/fast/fast.h	2026-12-20 12:13:11.000000000 +0100
++++ b/fast/fast.h	2026-12-26 16:35:35.572847013 +0100
+@@ -352,6 +352,13 @@
+ #if defined(__GNUC__) && !defined(__clang__)
+ __attribute__((optimize("O3", "reorder-blocks-algorithm=simple")))
+ #endif
++#ifndef FAST_SLOW_BATCH
++#define FAST_SLOW_BATCH 1
++#endif
++#ifndef FAST_NOTE
++#define FAST_NOTE do { } while (0)
++#define FAST_NOTE_SLOW do { } while (0)
++#endif
+ static bool fast_exec(CPUI386 *cpu, int stepcount)
+ {
+ #define FL_CAT2(a, b) a##b
+@@ -427,7 +434,7 @@
+ 
+ #define EIP_OF(p) ((uword) ((uintptr_t) (p) - ipd))
+ 	/* each handler dispatches the next instruction itself */
+-#define DISPATCH do { ins = pc; pfx = PFX0; FV_BEGIN; goto *FAST_DTAB[*pc++]; } while (0)
++#define DISPATCH do { ins = pc; pfx = PFX0; FAST_NOTE; FV_BEGIN; goto *FAST_DTAB[*pc++]; } while (0)
+ #define NEXT do { \
+ 		FV_END(EIP_OF(pc)); \
+ 		if (unlikely(--steps < 0)) goto out; \
+@@ -628,10 +635,14 @@
+ slow:	/* the current instruction goes to tiny386 */
+ 	eip = EIP_OF(ins);
+ slow_eip:
++	FAST_NOTE_SLOW;
+ 	cpu->next_ip = eip;
+ 	cpu->ifetch.paddr = 0;
+ 	{
+-		bool ok = cpu_exec1(cpu, 1);
++		int batch = steps >= FAST_SLOW_BATCH ? FAST_SLOW_BATCH : 1;
++		bool ok = cpu_exec1(cpu, batch);
++		steps -= batch - 1;
++		nslow += batch - 1;
+ 		cpu->ifetch.paddr = 0;
+ 		if (!ok) {
+ 			FAST_COUNT();
+--- a/fast/fast_ops.h	2026-12-20 12:13:11.000000000 +0100
++++ b/fast/fast_ops.h	2026-12-26 16:35:35.571773596 +0100
+@@ -392,6 +392,17 @@
+ 	if (opsz16) { u16 t = lreg16(r); sreg16(r, lreg16(0)); sreg16(0, t); }
+ 	else { u32 t = lreg32(r); sreg32(r, lreg32(0)); sreg32(0, t); }
+ 	NEXT; }
++#ifdef I386_ENABLE_FPU
++FL(op_x87): { int op = pc[-1] - 0xd8;
++	if (unlikely(!cpu->fpu || (cpu->cr0 & 0xc))) goto slow;
++	u8 m = *pc++; int group = (m >> 3) & 7;
++	bool ok;
++	cpu->ip = EIP_OF(ins);
++	if (m >= 0xc0) ok = fpu_exec1(cpu->fpu, cpu, op, group, m & 7);
++	else { EA_OFF(off, m) ok = fpu_exec2(cpu->fpu, cpu, opsz16, op, group, seg, off); }
++	if (unlikely(!ok)) goto fault;
++	NEXT; }
++#endif
+ FL(op_cbw): { CBW_CWDE() NEXT; }
+ FL(op_cwd): { CWD_CDQ() NEXT; }
+ FL(op_xlat): {
+--- a/fast/fast_tab.h	2026-12-20 12:13:11.000000000 +0100
++++ b/fast/fast_tab.h	2026-12-26 16:35:35.570646364 +0100
+@@ -44,6 +44,9 @@
+ 		[0xcd] = &&FL(op_int), [0xcf] = &&FL(op_iret),
+ 		[0xd0] = &&FL(op_grp2_b), [0xd1] = &&FL(op_grp2_v), [0xd2] = &&FL(op_grp2_b), [0xd3] = &&FL(op_grp2_v),
+ 		[0xd7] = &&FL(op_xlat),
++#ifdef I386_ENABLE_FPU
++		[0xd8 ... 0xdf] = &&FL(op_x87),
++#endif
+ 		[0xe0] = &&FL(op_loopne), [0xe1] = &&FL(op_loope), [0xe2] = &&FL(op_loop), [0xe3] = &&FL(op_jcxz),
+ 		[0xe4] = &&FL(op_in_ib), [0xe5] = &&FL(op_in_ib), [0xe6] = &&FL(op_out_ib), [0xe7] = &&FL(op_out_ib),
+ 		[0xe8] = &&FL(op_call), [0xe9] = &&FL(op_jmp_v), [0xea] = &&FL(op_jmpf), [0xeb] = &&FL(op_jmp_b),
